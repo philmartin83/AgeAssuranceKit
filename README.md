@@ -256,4 +256,4 @@ Run the package tests in debug and release, then press **⌘U** in each demo sch
 
 ## License
 
-AgeAssuranceKit and the examples are distributed under the [MIT License](LICENSE). Copyright © 2026 DeerLeap Software.
+AgeAssuranceKit and the examples are distributed under the [MIT License](LICENSE). Copyright © 2026 That iOS Developer.
