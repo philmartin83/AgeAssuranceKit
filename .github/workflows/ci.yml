@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS package
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift test
+      - run: swift test -c release
+      - name: Type-check standalone AppKit and SwiftUI examples
+        run: |
+          products="$(swift build --show-bin-path)"
+          swiftc -typecheck -swift-version 6 -target "$(uname -m)-apple-macos14" \
+            -I "$products" -I "$products/Modules" Examples/Integration.swift
+
+  ios:
+    name: iOS package and demos
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      PHONE: platform=iOS Simulator,name=iPhone 17,OS=27.2
+      TABLET: platform=iOS Simulator,name=iPad Air 11-inch (M4),OS=27.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version && xcrun simctl list devices available
+      - name: Test the package on iPhone and iPad
+        run: |
+          xcodebuild test -scheme AgeAssuranceKit -destination "$PHONE" -destination "$TABLET" \
+            -parallel-testing-enabled NO -quiet
+      - name: Test each example app on iPhone
+        run: |
+          for scheme in SwiftUIDemo UIKitDemo; do
+            xcodebuild test -project Examples/AgeAssuranceDemo.xcodeproj -scheme "$scheme" \
+              -destination "$PHONE" -parallel-testing-enabled NO -quiet
+          done
+      - name: Build an unsigned device release
+        run: xcodebuild build -scheme AgeAssuranceKit -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
