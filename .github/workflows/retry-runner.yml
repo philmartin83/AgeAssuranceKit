@@ -1,0 +1,70 @@
+name: Retry unavailable CI runners
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: retry-runner-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.run_attempt < 4 &&
+      contains(fromJSON('["failure","cancelled","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # This workflow has a write token. Never check out PR code or load its artifacts.
+      - name: Retry only a job that never received a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api() { gh api "repos/$GITHUB_REPOSITORY/$1"; }
+          run=$(api "actions/runs/$RUN_ID")
+          # Ignore duplicate notifications, exhausted retries and superseded commits.
+          jq -e --argjson attempt "$ATTEMPT" '
+            .status == "completed" and .run_attempt == $attempt and $attempt < 4
+          ' <<<"$run" >/dev/null || exit 0
+          sha=$(jq -r .head_sha <<<"$run")
+          case "$(jq -r .event <<<"$run")" in
+            pull_request)
+              pr=$(jq -er '.pull_requests[0].number // empty' <<<"$run") || exit 0
+              api "pulls/$pr" | jq -e --arg sha "$sha" '
+                .state == "open" and .head.sha == $sha
+              ' >/dev/null || exit 0 ;;
+            push)
+              [[ $(jq -r .head_branch <<<"$run") == main ]] || exit 0
+              [[ $(api commits/main | jq -r .sha) == "$sha" ]] || exit 0 ;;
+            *) exit 0 ;;
+          esac
+
+          jobs=$(api "actions/runs/$RUN_ID/jobs?filter=latest" | jq -r '
+            .jobs[] | select(.name == "macOS package" or .name == "iOS package and demos")
+            | select(.conclusion == "cancelled" or .conclusion == "failure" or .conclusion == "timed_out")
+            | select((.runner_name // "") == "" and (.steps | length) == 0)
+            | [.id, (.check_run_url | split("/") | last)] | @tsv')
+          reason="The job was not acquired by Runner of type hosted even after multiple attempts"
+          while read -r job check; do
+            [[ -n "$job" ]] || continue
+            annotations=$(api "check-runs/$check/annotations")
+            if jq -e --arg reason "$reason" 'any(.[]; .message == $reason)' <<<"$annotations" >/dev/null; then
+              echo "Retrying unassigned job $job (retry $ATTEMPT of 3)"
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/$job/rerun"
+              # GitHub only accepts one job retry per completed run.
+              exit 0
+            fi
+          done <<<"$jobs"
+          echo "No runner allocation error found."
