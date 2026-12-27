@@ -35,7 +35,7 @@ public enum AgePresentationContext {
 public struct AppleAgeAssuranceProvider: AgeAssuranceProvider {
     public init() {}
 
-    public func regulatoryContext() async throws -> RegulatoryContext {
+    public nonisolated func regulatoryContext() async throws -> RegulatoryContext {
         #if os(macOS)
         let platform = AgePlatform.macOS
         #else
@@ -114,7 +114,7 @@ public struct AppleAgeAssuranceProvider: AgeAssuranceProvider {
     }
 
     @available(iOS 26, macOS 26, *)
-    private static func issue(_ error: any Error) -> AgeAssuranceIssue {
+    private nonisolated static func issue(_ error: any Error) -> AgeAssuranceIssue {
         guard let error = error as? AgeRangeService.Error else { return .unexpected }
         if error == .notAvailable { return .serviceUnavailable }
         if error == .invalidRequest { return .invalidRequest }
