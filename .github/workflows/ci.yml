@@ -35,7 +35,7 @@ jobs:
   ios:
     name: iOS package and demos
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       PHONE: platform=iOS Simulator,name=iPhone 17,OS=27.2
@@ -45,15 +45,20 @@ jobs:
         with:
           persist-credentials: false
       - run: xcodebuild -version && xcrun simctl list devices available
-      - name: Test the package on iPhone and iPad
+      - name: Test the package on iPhone
         run: |
-          xcodebuild test -scheme AgeAssuranceKit -destination "$PHONE" -destination "$TABLET" \
+          xcodebuild test -scheme AgeAssuranceKit -destination "$PHONE" \
             -parallel-testing-enabled NO -quiet
       - name: Test each example app on iPhone
         run: |
           for scheme in SwiftUIDemo UIKitDemo; do
             xcodebuild test -project Examples/AgeAssuranceDemo.xcodeproj -scheme "$scheme" \
-              -destination "$PHONE" -parallel-testing-enabled NO -quiet
+              -destination "$PHONE" -parallel-testing-enabled NO
           done
+      - name: Test the package on iPad
+        run: |
+          # Keep only one simulator running on the hosted VM.
+          xcrun simctl shutdown all
+          xcodebuild test -scheme AgeAssuranceKit -destination "$TABLET" -parallel-testing-enabled NO -quiet
       - name: Build an unsigned device release
         run: xcodebuild build -scheme AgeAssuranceKit -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
