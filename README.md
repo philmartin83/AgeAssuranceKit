@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml) · [Release 1.0.0](https://github.com/philmartin83/AgeAssuranceKit/releases/tag/1.0.0)
 
-Developed and maintained by **DeerLeap Software** for iOS, iPadOS and macOS. This Swift 6 package asks Apple for a declared age range, exposes the result through Observation and evaluates feature rules chosen by the host app. It has no third-party dependencies or backend.
+Developed and maintained by **That iOS Developer** for iOS, iPadOS and macOS. This Swift 6 package asks Apple for a declared age range, exposes the result through Observation and evaluates feature rules chosen by the host app. It has no third-party dependencies or backend.
 
 Integrating the package does **not** establish compliance with California AB 1043 or any other law. Review each app, audience, region and distribution channel with counsel. Apple’s [age assurance guidance](https://developer.apple.com/support/age-assurance/) and [Declared Age Range documentation](https://developer.apple.com/documentation/declaredagerange/) describe the system signals.
 
