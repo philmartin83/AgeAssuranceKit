@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # This workflow has a write token. Never check out PR code or load its artifacts.
-      - name: Retry only a job that never received a runner
+      - name: Retry jobs that never received a runner
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -51,20 +51,32 @@ jobs:
             *) exit 0 ;;
           esac
 
-          jobs=$(api "actions/runs/$RUN_ID/jobs?filter=latest" | jq -r '
+          jobs=$(api "actions/runs/$RUN_ID/jobs?filter=latest")
+          candidates=$(jq -r '
             .jobs[] | select(.name == "macOS package" or .name == "iOS package and demos")
             | select(.conclusion == "cancelled" or .conclusion == "failure" or .conclusion == "timed_out")
             | select((.runner_name // "") == "" and (.steps | length) == 0)
-            | [.id, (.check_run_url | split("/") | last)] | @tsv')
+            | [.id, (.check_run_url | split("/") | last)] | @tsv' <<<"$jobs")
           reason="The job was not acquired by Runner of type hosted even after multiple attempts"
+          retries=()
           while read -r job check; do
             [[ -n "$job" ]] || continue
             annotations=$(api "check-runs/$check/annotations")
             if jq -e --arg reason "$reason" 'any(.[]; .message == $reason)' <<<"$annotations" >/dev/null; then
-              echo "Retrying unassigned job $job (retry $ATTEMPT of 3)"
-              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/$job/rerun"
-              # GitHub only accepts one job retry per completed run.
-              exit 0
+              retries+=("$job")
             fi
-          done <<<"$jobs"
-          echo "No runner allocation error found."
+          done <<<"$candidates"
+
+          # A single-job retry copies the other cancellation without its annotations.
+          # Restart the whole run only if every job failed to acquire a runner.
+          if (( ${#retries[@]} == 0 )); then
+            echo "No runner allocation error found."
+          elif (( ${#retries[@]} == 1 )); then
+            echo "Retrying unassigned job ${retries[0]} (retry $ATTEMPT of 3)"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/${retries[0]}/rerun"
+          elif [[ $(jq '.total_count' <<<"$jobs") == "${#retries[@]}" ]]; then
+            echo "Retrying all unassigned jobs (retry $ATTEMPT of 3)"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun"
+          else
+            echo "Skipping full retry because other jobs ran or were cancelled for another reason."
+          fi
