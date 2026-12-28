@@ -30,9 +30,9 @@ public struct RegulatoryContext: Sendable, Equatable {
 }
 
 public enum AgeRequestPolicy: Sendable {
-    /// Follow positive regulatory signals. An absence of signals on macOS is unresolved.
+    /// Request only when Apple explicitly requires a declared age range.
     case system
-    /// A host-reviewed requirement, or an intentional age-appropriate experience.
+    /// A host-reviewed requirement independent of system signals.
     case required
     /// An explicit host-reviewed determination. Does not classify anyone as an adult.
     case notRequired
@@ -42,13 +42,12 @@ public enum AgeRequestPolicy: Sendable {
         case .required: return true
         case .notRequired: return false
         case .system:
-            if context.requiredFeatures?.isEmpty == false { return true }
-            if context.isEligibleForAgeFeatures == true { return true }
-            // macOS eligibility=false alone is never a compliance exemption.
-            if context.platform == .macOS { return nil }
-            if context.requiredFeatures != nil { return false }
-            if context.isEligibleForAgeFeatures == false { return false }
-            return nil
+            let features = context.requiredFeatures
+            if features?.contains(.declaredAgeRangeRequired) == true { return true }
+            // Other obligations and general eligibility do not require an age request.
+            guard context.platform == .iOS, features?.contains(.unknown) != true else { return nil }
+            if features != nil { return false }
+            return context.isEligibleForAgeFeatures == false ? false : nil
         }
     }
 }

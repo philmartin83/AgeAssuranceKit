@@ -17,6 +17,7 @@ enum Scenario: String, CaseIterable {
     @MainActor
     func configure(_ mock: MockAgeAssuranceProvider) {
         mock.signals = .success(.init(platform: .iOS, supportsAgeRange: self != .unsupported,
+                                     requiredFeatures: self == .exempt ? [] : [.declaredAgeRangeRequired],
                                      isEligibleForAgeFeatures: self != .exempt))
         mock.response = switch self {
         case .teen: .success(.sharing(.init(lowerBound: 16, upperBound: 17)))

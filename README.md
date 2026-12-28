@@ -1,6 +1,6 @@
 # AgeAssuranceKit
 
-[![CI](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml) · [Release 1.0.0](https://github.com/philmartin83/AgeAssuranceKit/releases/tag/1.0.0)
+[![CI](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml) · [Release 1.0.1](https://github.com/philmartin83/AgeAssuranceKit/releases/tag/1.0.1)
 
 Developed and maintained by **That iOS Developer** for iOS, iPadOS and macOS. This Swift 6 package asks Apple for a declared age range, exposes the result through Observation and evaluates feature rules chosen by the host app. It has no third-party dependencies or backend.
 
@@ -32,7 +32,7 @@ Use Xcode 27 or newer with iOS and macOS 27 SDKs for the referenced service erro
 
 ### Xcode
 
-Choose **File → Add Package Dependencies**. For a checkout, select **Add Local** and choose the folder containing Package.swift. For the public package, enter `https://github.com/philmartin83/AgeAssuranceKit.git` and select **Up to Next Major Version** starting at **1.0.0**. Add the **AgeAssuranceKit** library product to each host app target. Import it with `import AgeAssuranceKit`.
+Choose **File → Add Package Dependencies**. For a checkout, select **Add Local** and choose the folder containing Package.swift. For the public package, enter `https://github.com/philmartin83/AgeAssuranceKit.git` and select **Up to Next Major Version** starting at **1.0.1**. Add the **AgeAssuranceKit** library product to each host app target. Import it with `import AgeAssuranceKit`.
 
 ### Package.swift
 
@@ -40,7 +40,7 @@ Add the following entries to your existing manifest. Set your deployment targets
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/philmartin83/AgeAssuranceKit.git", from: "1.0.0")
+    .package(url: "https://github.com/philmartin83/AgeAssuranceKit.git", from: "1.0.1")
 ],
 targets: [
     .target(
@@ -185,7 +185,8 @@ See [Integration.swift](Examples/Integration.swift) for complete examples and a 
 
 ## Requests and lifecycle
 
-- The default `.system` policy requests gates 13, 16 and 18 when a required feature is present or eligibility is true. Negative iOS signals return notRequired. Missing signals and negative macOS signals return temporarilyUnavailable(.requirementsUnknown). Apple can support requests on macOS even when eligibility is false.
+- As of 1.0.1, the default `.system` policy requests gates 13, 16 and 18 only when Apple reports `.declaredAgeRangeRequired`. General eligibility, significant-change obligations and unrecognized features alone never trigger a request.
+- On iOS, a known feature set without that requirement returns `.notRequired`. When the feature list is unavailable (including 26.2–26.3), negative eligibility returns `.notRequired` and positive or missing eligibility returns `.temporarilyUnavailable(.requirementsUnknown)`. Unknown features without an explicit age requirement and inconclusive macOS signals also leave requirements unresolved.
 - Choose `AgeAssuranceManager(policy: .required)` for a reviewed requirement even without positive signals, or `.notRequired` for an explicit exemption. Both still check platform support and query available signals. A failed regulatory lookup surfaces an error. Never derive a legal exemption solely from system eligibility.
 - State starts at notDetermined and moves through checking. A completed request produces ageRangeAvailable or sharingDeclined. Unsupported systems, transient failures and request failures remain distinct. Only ageRangeAvailable carries age data. Neither notRequired nor a declined response proves adulthood.
 - Overlapping calls share one operation. Completed checks, including declines and errors, remain in memory. A missing presenter may be retried with check. For a deliberate retry, a relevant account or control change, or a policy-defined refresh, call `manager.invalidate()`. SwiftUI checks again in an active window. Imperative hosts call check again. Invalidation clears data immediately and discards late responses. It cannot dismiss Apple’s UI. Prefer a fresh manager on account switch.

@@ -48,7 +48,8 @@ struct ManagerTests {
             (RegulatoryContext(platform: .iOS, supportsAgeRange: false), AgeRequestPolicy.required,
              AgeAssuranceStatus.unsupportedOperatingSystem),
             (.init(platform: .iOS, supportsAgeRange: true, isEligibleForAgeFeatures: false), .system, .notRequired),
-            (.init(platform: .iOS, supportsAgeRange: true, isEligibleForAgeFeatures: true), .system, .sharingDeclined),
+            (.init(platform: .iOS, supportsAgeRange: true, isEligibleForAgeFeatures: true),
+             .system, .temporarilyUnavailable(.requirementsUnknown)),
             (.init(platform: .iOS, supportsAgeRange: true), .system, .temporarilyUnavailable(.requirementsUnknown)),
             (.init(platform: .macOS, supportsAgeRange: true, requiredFeatures: [], isEligibleForAgeFeatures: false),
              .system, .temporarilyUnavailable(.requirementsUnknown)),
@@ -65,6 +66,34 @@ struct ManagerTests {
             #expect(manager.regulatoryContext == context)
             #expect(mock.requests == (expected == .sharingDeclined ? 1 : 0))
             #expect(mock.checks == 1)
+        }
+    }
+
+    @Test func onlyExplicitAgeRequirementTriggersSystemRequest() async {
+        let featureSets: [Set<RegulatoryFeature>] = [
+            [], [.significantAppChangeRequiresAdultNotification],
+            [.significantAppChangeRequiresParentalConsent], [.unknown],
+            [.significantAppChangeRequiresAdultNotification, .significantAppChangeRequiresParentalConsent]
+        ]
+        for features in featureSets {
+            for eligible in [true, false, nil] {
+                let context = RegulatoryContext(platform: .iOS, supportsAgeRange: true,
+                                                requiredFeatures: features, isEligibleForAgeFeatures: eligible)
+                let mock = MockAgeAssuranceProvider(signals: .success(context))
+                let manager = AgeAssuranceManager(provider: mock)
+                await manager.check(in: .preview)
+                #expect(mock.requests == 0)
+                #expect(manager.status == (features.contains(.unknown)
+                    ? .temporarilyUnavailable(.requirementsUnknown) : .notRequired))
+                #expect(manager.regulatoryContext == context)
+
+                mock.signals = .success(.init(platform: .iOS, supportsAgeRange: true,
+                    requiredFeatures: features.union([.declaredAgeRangeRequired]), isEligibleForAgeFeatures: eligible))
+                manager.invalidate()
+                await manager.check(in: .preview)
+                #expect(mock.requests == 1)
+                #expect(manager.status == .sharingDeclined)
+            }
         }
     }
 
@@ -92,7 +121,7 @@ struct ManagerTests {
         await manager.check(in: .preview)
         #expect(manager.status == .temporarilyUnavailable(.network))
         #expect(mock.requests == 0)
-        mock.signals = .success(.init(platform: .iOS, supportsAgeRange: true, isEligibleForAgeFeatures: true))
+        mock.signals = .success(.init(platform: .iOS, supportsAgeRange: true, requiredFeatures: [.declaredAgeRangeRequired]))
         manager.invalidate()
         mock.response = .failure(.presentationContextUnavailable)
         await manager.check(in: .preview)

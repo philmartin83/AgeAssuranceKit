@@ -64,7 +64,7 @@ public struct AppleAgeAssuranceProvider: AgeAssuranceProvider {
                 eligible = try await service.isEligibleForAgeFeatures
             }
         } catch {
-            if features?.isEmpty != false { throw Self.issue(error) }
+            if features?.contains(.declaredAgeRangeRequired) != true { throw Self.issue(error) }
         }
         return .init(platform: platform, supportsAgeRange: true,
                      requiredFeatures: features, isEligibleForAgeFeatures: eligible)
