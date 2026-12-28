@@ -1,6 +1,6 @@
 # AgeAssuranceKit
 
-[![CI](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml) · [Release 1.0.1](https://github.com/philmartin83/AgeAssuranceKit/releases/tag/1.0.1)
+[![CI](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/philmartin83/AgeAssuranceKit/actions/workflows/ci.yml) · [Release 1.0.1](https://github.com/philmartin83/AgeAssuranceKit/releases/tag/1.0.1) · [Changelog](CHANGELOG.md)
 
 Developed and maintained by **That iOS Developer** for iOS, iPadOS and macOS. This Swift 6 package asks Apple for a declared age range, exposes the result through Observation and evaluates feature rules chosen by the host app. It has no third-party dependencies or backend.
 
@@ -246,6 +246,15 @@ For [Apple Sandbox testing](https://developer.apple.com/documentation/storekit/t
 Open a pull request against `main`. Use focused commit messages such as `fix: clear stale decisions on account switch`. Both CI checks and one approving review are required before merge.
 
 Run the package tests in debug and release, then press **⌘U** in each demo scheme on an iOS simulator. The [UI test](Examples/Demo/DemoUITests.swift) exercises the same account change in both apps. The [public API tests](Tests/AgeAssuranceKitTests/HostIntegrationTests.swift) import the package like a client and cover re-evaluation, observation and retries. Use synthetic scenarios in tests and bug reports. Include the OS, Xcode version and steps to reproduce without personal account details.
+
+### Publishing a package release
+
+1. Branch from current `main`. Use a focused branch such as `fix/age-request-policy` or `docs/release-history`. Prepare a release on `release/X.Y.Z` with a commit such as `release: publish AgeAssuranceKit X.Y.Z`.
+2. Use [three-part semantic versions](https://docs.swift.org/main/documentation/packagemanagerdocs/releasingpublishingapackage/) without a prefix. Increment the patch for a compatible fix, the minor version for a compatible feature and the major version for a breaking change.
+3. Update the [changelog](CHANGELOG.md), installation examples and release link. Include the UTC release date, user-visible changes, compatibility notes and migration steps.
+4. Open a PR into `main`. Wait for one approving review and successful **macOS package** and **iOS package and demos** checks. Merge through the PR.
+5. Create an annotated tag on the reviewed merge commit with `git tag -a X.Y.Z <merge-sha> -m "AgeAssuranceKit X.Y.Z"`. Push only that tag. Publish the matching GitHub release from the existing tag using the changelog entry.
+6. Verify the tag resolves to the reviewed commit and Swift Package Manager resolves the intended version. Leave published tags in place and ship corrections in a new release.
 
 ## Release checklist
 
